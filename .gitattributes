@@ -1,0 +1,6 @@
+*.tga binary
+*.cmd -text
+*.lua text eol=lf
+*.toc text eol=lf
+*.txt text eol=lf
+*.md text eol=lf

@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Wurk
+## Version: 1.3.0
+## IconTexture: Interface\AddOns\Wurk\Media\Mark
+## SavedVariablesPerCharacter: WurkDB
+
+Recipes.lua
+Core.lua
+Directory.lua
+Orders.lua
+Phone.lua
+Events.lua
