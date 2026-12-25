@@ -105,7 +105,8 @@ end
 
 test("command, minimap, back, scroll and empty search",function()
     local c=user("Pepa Bunny")
-    eq(c.env.SLASH_WURK1,"/wurk")
+    eq(c.env.SLASH_WURK1,"/worc")
+    eq(c.env.SLASH_WURK2,"/wurk")
     eq(c.ui.phone:IsVisible(),false)
     c.env.SlashCmdList.WURK()
     eq(c.ui.find:IsVisible(),true)

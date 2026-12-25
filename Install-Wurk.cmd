@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Wurk 1.3 - WoW Forever
+title Worc 1.3 - WoW Forever
 set "WURK_SOURCE=%~dp0Wurk"
 set "WURK_TARGET=%ProgramFiles(x86)%\World of Warcraft\_forever_\Interface\AddOns"
-echo Wurk 1.3 - WoW Forever
+echo Worc 1.3 - WoW Forever
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -STA -Command ^
   "$ErrorActionPreference = 'Stop';" ^
   "try {" ^
@@ -22,24 +22,25 @@ echo Wurk 1.3 - WoW Forever
   "throw 'Wurk is a linked folder. Check its location before copying it manually.';" ^
   "};" ^
   "};" ^
-  "$toc = Join-Path $installed 'Wurk.toc';" ^
-  "$map = Join-Path $installed 'MeetMap.lua';" ^
-  "$staging = $null;" ^
-  "if ((Test-Path -LiteralPath $toc -PathType Leaf) -and (Test-Path -LiteralPath $map -PathType Leaf) -and ((Get-Content -LiteralPath $toc -Raw) -match '(?im)^\s*MeetMap\.lua\s*$')) {" ^
-  "if ((Get-Item -LiteralPath $map -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Check the linked map module before updating.' };" ^
-  "$staging = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString());" ^
-  "$null = New-Item -Path $staging -ItemType Directory;" ^
-  "Copy-Item -LiteralPath $source -Destination $staging -Recurse;" ^
-  "$source = Join-Path $staging 'Wurk';" ^
-  "[IO.File]::AppendAllText((Join-Path $source 'Wurk.toc'), [Environment]::NewLine + 'MeetMap.lua' + [Environment]::NewLine, [Text.Encoding]::ASCII);" ^
-  "Write-Host 'Keeping your installed map update.';" ^
-  "};" ^
-  "$files = @(Get-ChildItem -LiteralPath $source -Recurse -Force -File);" ^
-  "if ($files.Count -ne 31) { throw 'Incomplete or modified folder. Extract a fresh copy of the ZIP.' };" ^
+  "$media = Join-Path $source 'Media';" ^
+  "$expected = 'Core.lua Directory.lua Events.lua Media\Back.tga Media\Circle.tga Media\Close.tga Media\Field.tga Media\Hammer.tga Media\Lens.tga Media\Lip.tga Media\Mark.tga Media\Marker.tga Media\Next.tga Media\Pill.tga Media\Pin.tga Media\Shell.tga Media\Skill129.tga Media\Skill164.tga Media\Skill165.tga Media\Skill171.tga Media\Skill185.tga Media\Skill186.tga Media\Skill197.tga Media\Skill202.tga Media\Skill333.tga Media\Switch.tga MeetMap.lua NOTICE.txt Orders.lua Phone.lua Recipes.lua Wurk.toc'.Split(' ');" ^
+  "$entries = @(Get-ChildItem -LiteralPath $source,$media -Force);" ^
+  "$files = @($entries | Where-Object { $_.FullName -ne $media });" ^
+  "if ($files.Count -ne 32) { throw 'Incomplete or modified folder. Extract a fresh copy of the ZIP.' };" ^
   "$hashes = @{};" ^
   "foreach ($file in $files) {" ^
   "$key = $file.FullName.Substring($source.Length+1);" ^
+  "if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $key -notin $expected) { throw 'Unexpected file or link. Extract a fresh copy of the ZIP.' };" ^
+  "$dest = Join-Path $installed $key;" ^
+  "if (Test-Path -LiteralPath $dest) {" ^
+  "$item = Get-Item -LiteralPath $dest -Force;" ^
+  "if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw ('Check the existing path before updating: ' + $dest) };" ^
+  "};" ^
   "$hashes[$key] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash;" ^
+  "};" ^
+  "if ((Test-Path -LiteralPath $installed) -and (Get-ChildItem -LiteralPath $installed -Force | Select-Object -First 1)) {" ^
+  "$toc = Join-Path $installed 'Wurk.toc';" ^
+  "if (-not (Test-Path -LiteralPath $toc -PathType Leaf) -or [IO.File]::ReadAllText($toc) -notmatch '(?im)^## SavedVariablesPerCharacter:\s*WurkDB\s*$') { throw 'The existing Wurk folder is unrecognized. Check it before installing.' };" ^
   "};" ^
   "function Test-WurkFiles {" ^
   "foreach ($key in $hashes.Keys) {" ^
@@ -49,13 +50,12 @@ echo Wurk 1.3 - WoW Forever
   "};" ^
   "return $true;" ^
   "};" ^
-  "if ($staging) { $hashes['MeetMap.lua'] = (Get-FileHash -LiteralPath $map -Algorithm SHA256).Hash; };" ^
   "Write-Host $installed;" ^
   "if (-not (Test-WurkFiles)) {" ^
   "$shell = New-Object -ComObject Shell.Application;" ^
   "$folder = $shell.NameSpace($target);" ^
   "if ($null -eq $folder) { throw 'Cannot open the AddOns folder in Explorer.' };" ^
-  "Write-Host 'Copying Wurk. Check for a Windows permission prompt.';" ^
+  "Write-Host 'Copying Worc. Check for a Windows permission prompt.';" ^
   "$folder.CopyHere($source, 0);" ^
   "$deadline = (Get-Date).AddSeconds(90);" ^
   "while (-not (Test-WurkFiles)) {" ^
@@ -63,9 +63,8 @@ echo Wurk 1.3 - WoW Forever
   "Start-Sleep -Milliseconds 500;" ^
   "};" ^
   "};" ^
-  "if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue; };" ^
-  "Write-Host ('Wurk 1.3 installed. All ' + $hashes.Count + ' files verified.') -ForegroundColor Green;" ^
-  "Write-Host 'Restart WoW Forever and type /wurk in chat.';" ^
+  "Write-Host ('Worc 1.3 installed. All ' + $hashes.Count + ' files verified.') -ForegroundColor Green;" ^
+  "Write-Host 'Restart WoW Forever and type /worc in chat.';" ^
   "exit 0;" ^
   "} catch {" ^
   "Write-Host $_.Exception.Message -ForegroundColor Yellow;" ^

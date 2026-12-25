@@ -145,11 +145,11 @@ for _,notice in ipairs({false,true}) do
         listed(b,true)
     end)
 end
-test("diagnostics identify Wurk",function()
+test("diagnostics identify Worc",function()
     local b=buyer()
     b.env.SlashCmdList.WURK("test")
     b:step(5)
-    check(table.concat(b.prints," "):find("Wurk",1,true),"diagnostics omitted Wurk")
+    check(table.concat(b.prints," "):find("Worc",1,true),"diagnostics omitted Worc")
 end)
 test("explicit check crosses separate channels and guilds, then withdraws",function()
     local b,s=isolated()

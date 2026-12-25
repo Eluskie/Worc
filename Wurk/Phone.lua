@@ -536,6 +536,7 @@ function W.draw()
     ui.dot:SetShown(W.online)
     if W.online then tint(ui.dot,W.workSignal() and green or gold) end
     if job then drawJob(o) elseif work then drawWork() else drawFind() end
+    if W.drawMeetMap then W.drawMeetMap() end
 end
 
 function W.message(text)
@@ -594,7 +595,9 @@ function W.build()
     ui.notice.text = label(ui.notice,0,0,304,42,14,white,"","CENTER")
     ui.notice:Hide()
     minimap()
-    SLASH_WURK1 = "/wurk"
+    if W.buildMeetMap then W.buildMeetMap() end
+    SLASH_WURK1 = "/worc"
+    SLASH_WURK2 = "/wurk"
     SlashCmdList.WURK = function(input)
         local cmd,arg = (input or ""):match("^%s*(%S+)%s*(.-)%s*$")
         if cmd and cmd:lower()=="test" then W.test(arg) else toggle() end

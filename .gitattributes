@@ -1,5 +1,5 @@
 *.tga binary
-*.cmd -text
+*.cmd -text whitespace=cr-at-eol
 *.lua text eol=lf
 *.toc text eol=lf
 *.txt text eol=lf

@@ -116,6 +116,7 @@ end
 local function occupied()
     return inTrade or shown() or popup() or GetTime()<trade.incoming
 end
+W.tradeOccupied = occupied
 local function clearRequest(o)
     trade.out=nil
     if o then o.wait,o.requested,o.reset=nil,nil,nil end

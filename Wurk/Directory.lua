@@ -356,7 +356,7 @@ end
 
 -- Local diagnostics are opt-in. The active search and booking remain intact.
 local function report(line)
-    print("|cffffab6bWurk|r  "..line)
+    print("|cffffab6bWorc|r  "..line)
 end
 function W.test(input)
     local now=GetTime()
@@ -399,8 +399,8 @@ function W.test(input)
         if net.probe~=test then return end
         net.probe=nil
         if name=="" and not test.sent then report("Channel unavailable")
-        elseif name=="" then report("No channel echo. Check with /wurk test First Last")
-        else report("No reply from "..name..". Both players need Wurk 1.2.") end
+        elseif name=="" then report("No channel echo. Check with /worc test First Last")
+        else report("No reply from "..name..". Both players need Worc.") end
     end)
 end
 local function handleProbe(sender,key,t)
@@ -449,7 +449,7 @@ function W.receive(prefixIn, text, via, sender)
             net.echo=GetTime()
             if net.probe and not net.probe.key and text=="L:"..net.probe.id then
                 net.probe=nil
-                report("Channel echo OK. Use /wurk test First Last to check another player.")
+                report("Channel echo OK. Use /worc test First Last to check another player.")
             end
         end
         return

@@ -1,4 +1,4 @@
-Wurk is an independent add-on for WoW Forever. No Wuber code or artwork is included.
+Worc is an independent add-on for WoW Forever. No Wuber code or artwork is included.
 
 Profession and recipe identifiers from WoW Forever DB2 build 1.60.1.71542,
 cross-checked with github.com/ThreeLightsInTheDark/ProfessionsForever.

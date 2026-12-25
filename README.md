@@ -1,26 +1,30 @@
-# Wurk
+# Worc
 
-Find nearby crafters, compare fees, and book profession services in WoW Forever.
+Find a crafter in WoW Forever, compare fees and book a recipe.
 
 ## Install
 
-Close WoW. Extract the ZIP and run `Install-Wurk.cmd` on Windows. For a custom game location, copy the `Wurk` folder into `_forever_\Interface\AddOns`. Check that `Wurk\Wurk.toc` is directly inside AddOns.
+Close WoW, extract the ZIP and run `Install-Wurk.cmd` on Windows. For a custom location, copy the `Wurk` folder into `_forever_\Interface\AddOns`. Keep the folder name to preserve existing settings. The map is included.
 
-Start WoW and type `/wurk`. Both players should use version 1.3. To check the connection, use `/wurk test First Last` with the other player's character name.
+## Use
 
-## Trading
+Open `/worc` or `/wurk`. Both players need the add-on.
 
-Click Trade once. The crafter's client starts the trade. Both players check the items and gold and confirm in WoW.
+- **Find** a recipe. Click the pin to preview a location or the crafter’s name to book. Orange marks the other player and blue marks you.
+- **Work** opens your professions. Scan your recipes, set a fee and switch availability on.
+- **Trade** requests a trade from the crafter. Both players check and confirm the exchange in WoW.
+
+Use `/worc test First Last` to check the connection.
 
 ## Tests
 
-Run the simulated WoW clients from the repository root with Lua 5.3 or texlua.
+Run the simulated clients from the repository root with Lua 5.3 or texlua.
 
 ```sh
-for suite in connection directory orders trade-integration native-tests morechecks edges
+for suite in connection directory orders trade-integration native-tests meet-map morechecks edges
 do
   texlua "tests/$suite.lua" || exit 1
 done
 ```
 
-Recipe data credits are in [NOTICE.txt](Wurk/NOTICE.txt).
+[Recipe data credits](Wurk/NOTICE.txt)

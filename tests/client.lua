@@ -306,6 +306,8 @@ local function setup(c)
     e.Minimap=e.CreateFrame("Frame","Minimap",e.UIParent)
     e.Minimap:SetSize(150,150)
     e.GameTooltip=e.CreateFrame("GameTooltip","GameTooltip",e.UIParent)
+    function e.GameTooltip:IsOwned(owner) return self.owner == owner end
+    function e.GameTooltip:SetOwner(owner) self.owner = owner end
     e.GameTooltip:Hide()
     for _,font in ipairs({"GameFontNormal","GameFontNormalSmall","GameFontHighlight","GameFontHighlightSmall",
         "GameFontNormalLarge","GameFontHighlightLarge","ChatFontNormal","NumberFontNormal","GameFontWhite"}) do
