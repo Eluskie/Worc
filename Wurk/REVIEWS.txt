@@ -1,0 +1,62 @@
+Worc 1.4.0
+
+Install the Wurk folder inside _forever_\Interface\AddOns and restart the game.
+Keep the Wurk folder name so your character can use its existing settings.
+Open /worc and select Reviews, or use /worc reviews.
+
+The orc reacts when you go on duty, search for a crafter, encounter a
+review concern, enter trade range or save feedback. Use /worc motion off
+to disable motion or /worc motion on to restore it. The game setting for
+reduced motion also takes priority. The gestures never confirm a trade.
+
+After a trade
+
+WoW must report a completed trade with the booked character. The first handoff
+can be materials. That is enough to leave feedback when the order ends, even
+if the other player leaves. If the exchange takes two trades, use Trade again
+before Done. The receipt only confirms a trade occurred. It does not verify
+the fee, materials, finished item or enchant. Always inspect the trade window.
+
+Choose As agreed, Terms changed, or the relevant delivery or payment issue.
+Later keeps an unanswered review in Reviews. Click a past entry to edit it.
+Repeated trades update one entry per character name and role. Someone can have
+separate histories as a crafter and a client. A cancellation without a trade
+does not qualify for a review. A personal block does not require a trade.
+
+Before trading
+
+Select a crafter and click Reviews. In an order, click the feedback next to
+the location to see the other player's reviews. A known issue pauses the
+relevant Worc actions until you read and acknowledge it. This does not stop
+the game's own invites or trades. Pending or late reports may arrive after an
+action. Never treat a blank or positive history as proof of trustworthiness.
+
+Block a player from a profile or review. Confirm the block with a second
+click. This ends a current order with them and filters future offers and
+requests in Worc on this character. To undo, open Reviews and then Blocked.
+It does not add a WoW ignore or file a Blizzard report.
+
+How feedback travels
+
+Your reviews and blocks are private per character in WurkDB and persist
+through normal logout and UI reloads. They are local files. Losing or deleting
+those files loses the history. Reviews from before this version are unavailable.
+
+Share my name and review is optional. When selected, the reviewing character
+can answer lookups while online for up to 90 days after the trade, including
+while Worc is closed. Lookup requests contain the subject's name and role.
+Worc uses its faction addon channel and can fall back to guild or party addon
+messaging. Replies go directly to the requester and identify the author,
+subject, role, outcome and trade date. They omit the price and recipe.
+Blocking a player and sharing your review of them are independent choices.
+
+Only the original author supplies a review. Other characters do not relay it.
+The recipient keeps a limited cache of up to 512 replies for up to 90 days
+from the trade. A correction or switch back to private can update an earlier
+copy on the next successful lookup. Earlier copies can remain until expiry.
+People who receive a review can save or repeat it outside the add-on.
+
+This is peer feedback. Online availability, channel access, version differences
+and message limits can leave gaps. A modified client can claim a false rating.
+Character names can change or be reused. Multiple characters can belong to
+one player. There is no central database, identity check, escrow or moderation.

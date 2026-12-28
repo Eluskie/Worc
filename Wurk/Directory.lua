@@ -109,6 +109,15 @@ local function publish(msg)
     local groupOK = group and send(group,nil,msg,msg=="X")
     return channelOK or guildOK or groupOK or false, guildOK or groupOK or false
 end
+-- Use the same delivery budget as discovery. Leave enough for booking and trade.
+function W.askPeers(msg)
+    if not channel or not net.registered or locked() then return false end
+    local id=index()
+    if id>0 and send("CHANNEL",id,msg) then return true end
+    if IsInGuild() and send("GUILD",nil,msg) then return true end
+    local group=groupChannel()
+    return group and send(group,nil,msg) or false
+end
 -- Addresses come only from the event sender or an explicitly addressed check.
 -- Remember these in RAM. A name or an announcement never creates a listing.
 local function remember(sender,key,explicit)
@@ -215,7 +224,7 @@ end
 function W.results()
     local list, here = {}, W.here()
     for _,v in pairs(offers) do
-        if GetTime()-v.at < 26 then
+        if GetTime()-v.at < 26 and not W.blocked(v.key) then
             v.bucket,v.dist = distance(here,v.place)
             list[#list+1] = v
         end
@@ -230,7 +239,7 @@ function W.results()
     return list
 end
 function W.current(v)
-    return W.query and offers[v.key] == v and v.sid == W.query.sid and GetTime()-v.at < 26
+    return W.query and not W.blocked(v.key) and offers[v.key] == v and v.sid == W.query.sid and GetTime()-v.at < 26
 end
 function W.find(id)
     offers = {}
@@ -279,6 +288,7 @@ function W.feeChanged(fee)
     if W.online and not W.order then W.withdraw() W.notify = true end
 end
 local function available(key)
+    if W.blocked(key) then return false end
     if not W.online or W.order or locked() or read(UnitIsAFK, "player") or read(UnitIsDeadOrGhost,"player") then return false end
     if W.member(key) then return true end
     if not IsInGroup() then return true end
@@ -320,7 +330,7 @@ function W.network()
     for k,t in pairs(probes) do if now-t>6 then probes[k]=nil end end
     for k,v in pairs(offers) do if now-v.at>=26 then offers[k]=nil end end
     for k,v in pairs(contacts) do if now-v.at>150 and (v.explicit or 0)<now then contacts[k]=nil end end
-    local active=W.online or W.visible or W.order or net.probe
+    local active=W.online or W.visible or W.order or net.probe or W.sharingReviews()
     if active then
         idle=now+30
         if not net.registered and now-net.lastRegister>=10 then register() end
@@ -340,6 +350,7 @@ function W.network()
             W.notify=nil
             net.nextBeacon=now+(sent and 45 or 6)
         end
+        W.reviewTick()
     elseif joined and now>=idle then
         if index()>0 and LeaveChannelByName then pcall(LeaveChannelByName,channel) end
         channelID,joined,net.echo,net.retry=0,false,nil,nil
@@ -454,12 +465,17 @@ function W.receive(prefixIn, text, via, sender)
         end
         return
     end
+    if W.blocked(key) then return end
     local t = {}
     for value in (text..":"):gmatch("([^:]*):") do
         if #t >= 10 then return end
         t[#t+1] = value
     end
     local op = t[1]
+    if op=="RQ" or op=="RV" then
+        W.reviewMessage(sender,key,via,t)
+        return
+    end
     if via=="CHANNEL" or via=="GUILD" or via=="PARTY" or via=="RAID" then
         if op=="Q" and #t==3 then
             net.peerAt=GetTime()
@@ -487,7 +503,9 @@ function W.receive(prefixIn, text, via, sender)
         if not fee or not p or not number(t[3],99999999) then return end
         net.peerAt=GetTime()
         remember(sender,key)
-        offers[key] = {key=key, sender=sender, name=W.name(sender), at=GetTime(), place=p,
+        local old=offers[key]
+        local seen=old and old.sid==t[2] and old.tag==t[3] and old.fee==fee and old.seenIssues or nil
+        offers[key] = {key=key, sender=sender, name=W.name(sender), at=GetTime(), place=p,seenIssues=seen,
             sid=t[2],tag=t[3],fee=fee,id=W.query.id}
         W.draw()
     elseif op == "B" and #t == 5 and number(t[2],99999999) and number(t[3],99999999) then

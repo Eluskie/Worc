@@ -1,13 +1,17 @@
 ## Interface: 16001
 ## Title: Worc
-## Version: 1.3.0
+## Version: 1.4.0
 ## IconTexture: Interface\AddOns\Wurk\Media\Mark
 ## SavedVariablesPerCharacter: WurkDB
 
 Recipes.lua
 Core.lua
 Directory.lua
+Reviews.lua
 Orders.lua
+Motion.lua
+Clerk.lua
+ReviewUI.lua
 Phone.lua
 MeetMap.lua
 Events.lua

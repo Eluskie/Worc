@@ -75,6 +75,7 @@ function W.init()
     db.skills = db.skills or {}
     db.recent = db.recent or {}
     W.db, W.me = db, W.key(W.unit("player"))
+    W.initReviews()
     W.online = false
     W.skills = {}
     W.refreshSkills()
@@ -155,6 +156,7 @@ function W.scan()
     -- Fill gaps left by search and category filters without changing the open book.
     for id, r in pairs(W.recipes) do if r[1] == line then inspect(id) end end
     W.db.skills[line] = cache
+    if W.catalog then W.index(true) end
     W.skills[line] = {line = line, name = base.professionName or W.lines[line],
         icon = read(T.GetTradeSkillTexture, line), rank = base.skillLevel}
     if W.online and not W.canWork() then W.availability(false) end
@@ -176,17 +178,35 @@ end
 local function norm(s)
     return (lower(s):gsub("[%p%s]+", " "):match("^%s*(.-)%s*$"))
 end
-function W.index()
-    if W.catalog then return end
-    W.catalog = {}
+-- A small set of Forever recipes ships with IDs only. Retry just those
+-- entries after the client's spell cache or profession book becomes ready.
+local pendingNames = {}
+function W.index(retry)
+    local first = W.catalog == nil
+    if not first and (not retry or not next(pendingNames)) then return end
+    W.catalog = W.catalog or {}
+    local before = #W.catalog
     local english = GetLocale():sub(1,2) == "en"
     local spell = C_Spell or {}
-    for line in pairs(W.lines) do
-        W.lines[line] = read(T.GetTradeSkillDisplayName, line) or W.lines[line]
+    if first then
+        for line in pairs(W.lines) do
+            W.lines[line] = read(T.GetTradeSkillDisplayName, line) or W.lines[line]
+        end
     end
-    for id, r in pairs(W.recipes) do
+    for id, r in pairs(first and W.recipes or pendingNames) do
         local name = (not english or not r[2]) and read(spell.GetSpellName, id) or r[2]
-        if name then
+        if not name or name == "" then
+            local info = read(spell.GetSpellInfo,id)
+            name = info and plain(info.name) or read(GetSpellInfo,id)
+            if not name or name == "" then
+                local recipe = read(T.GetRecipeInfo,id)
+                if recipe and (not recipe.recipeID or recipe.recipeID == id) then
+                    name = plain(recipe.name)
+                end
+            end
+        end
+        if type(name) == "string" and name ~= "" then
+            pendingNames[id] = nil
             r.id, r.name, r.line = id, name, W.lines[r[1]]
             r.title, r.detail = name, r.line
             if r[1] == 333 then
@@ -196,12 +216,23 @@ function W.index()
             r.titleKey, r.altKey = norm(r.title), norm((r[2] or ""):match(" %- (.+)$") or r[2] or "")
             r.text = norm(name .. " " .. r.line .. " " .. (r[2] or "") .. " " .. id)
             W.catalog[#W.catalog+1] = r
+        elseif first then
+            pendingNames[id] = r
+            read(spell.RequestLoadSpellData,id)
         end
     end
+    if before == #W.catalog then return end
+    if W.ui then W.ui.list = nil end
     table.sort(W.catalog, function(a,b)
         if a.titleKey == b.titleKey then return a.id < b.id end
         return a.titleKey < b.titleKey
     end)
+    if first and next(pendingNames) and C_Timer and C_Timer.After then
+        C_Timer.After(1.25, function()
+            W.index(true)
+            if W.visible then W.draw() end
+        end)
+    end
 end
 function W.recent(id)
     local list = W.db.recent

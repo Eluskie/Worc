@@ -9,6 +9,8 @@ local function makeOrder(seller, sender, key, q)
         sid=q.sid, tag=q.tag, place=q.place, since=now, expires=now+45, wasSolo=not IsInGroup(),
         received=seller, trades=0, nextPos=now, lastInvite=-10}
     W.order = o
+    W.watchFeedback(o)
+    if W.beginOrderUI then W.beginOrderUI() end
     return o
 end
 function W.tell(op,extra)
@@ -21,16 +23,17 @@ local function request(o)
     W.tell("B",o.id..":"..o.fee)
 end
 function W.request(offer)
-    if W.order or not W.current(offer) or W.combat() then return end
+    if W.order or W.blocked(offer.key) or W.flagged(offer) or not W.current(offer) or W.combat() then return end
     if IsInGroup() and not W.member(offer.key) then W.message("Already grouped") return end
     local o = makeOrder(false, offer.sender, offer.key, offer)
+    o.seenIssues=offer.seenIssues
     request(o)
     if W.online then W.withdraw() end
     W.draw()
 end
 function W.invite()
     local o = W.order
-    if not o or not o.seller or W.combat() or W.member(o.key) or GetTime()-o.lastInvite < 3 then return end
+    if not o or not o.seller or W.combat() or W.flagged(o) or W.member(o.key) or GetTime()-o.lastInvite < 3 then return end
     if IsInGroup() and (IsInRaid() or not UnitIsGroupLeader("player") or GetNumGroupMembers() >= 5) then return end
     o.lastInvite = GetTime()
     local fn = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
@@ -56,7 +59,7 @@ end
 function W.partyInvite(name)
     serial = serial + 1
     local o = W.order
-    if not o or o.seller or o.joined or o.accepted or W.combat() or IsInGroup() or
+    if not o or o.seller or o.joined or o.accepted or W.flagged(o) or W.combat() or IsInGroup() or
         W.key(name) ~= o.key or GetTime() >= o.expires or not AcceptGroup then return end
     o.serial = serial
     local ok, accepted = pcall(AcceptGroup)
@@ -72,6 +75,8 @@ function W.endJob(reason, notify, leave)
     W.leaveTrade(o)
     if notify then W.tell(reason == "Done" and "D" or "C") end
     W.order = nil
+    W.watchFeedback(nil)
+    if W.finishOrderUI then W.finishOrderUI(o) end
     if leave and o.wasSolo and o.joined and GetNumGroupMembers() == 2 and W.member(o.key) and not W.combat() then
         local fn = C_PartyInfo and C_PartyInfo.LeaveParty or LeaveParty
         if fn then pcall(fn) end
@@ -149,7 +154,7 @@ function W.tradeState(o)
     if now<trade.after then return "Cooling" end
 end
 local function startTrade(o,automatic)
-    if not o or not o.seller or not o.joined or W.combat() or W.tradeState(o) then return end
+    if not o or not o.seller or not o.joined or W.flagged(o) or W.combat() or W.tradeState(o) then return end
     local u=W.member(o.key)
     if not u or read(CheckInteractDistance,u,2)~=true then return end
     o.tried=true
@@ -181,7 +186,7 @@ if hooksecurefunc and InitiateTrade then
 end
 function W.trade()
     local o=W.order
-    if not o or not o.joined or W.combat() then return end
+    if not o or not o.joined or W.flagged(o) or W.combat() then return end
     local state=W.tradeState(o)
     if state=="Reset trade" then
         withdraw(o,true)
@@ -279,6 +284,7 @@ function W.tradeInfo(a,b)
         o.counted=true
         o.askedAt=nil
         o.trades=o.trades+1
+        W.recordTrade(o)
         o.expires=GetTime()+900
         W.draw()
     end
