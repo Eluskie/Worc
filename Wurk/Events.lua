@@ -25,6 +25,9 @@ local function handle(_,event,...)
     elseif event == "CHAT_MSG_CHANNEL_NOTICE" then W.channelNotice(...)
     elseif event == "PARTY_INVITE_REQUEST" then W.partyInvite(...)
     elseif event == "GROUP_ROSTER_UPDATE" then W.orderTick()
+    elseif event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
+        if W.query then W.guildRoster(event == "PLAYER_GUILD_UPDATE") end
+        if W.visible and not W.combat() then W.draw() end
     elseif event == "TRADE_REQUEST" then W.tradeRequest(...)
     elseif event == "TRADE_SHOW" or event == "TRADE_UPDATE" then W.tradeShow()
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then W.tradeBlocked(...)
@@ -65,7 +68,8 @@ end
 events:SetScript("OnEvent",handle)
 for _,event in ipairs({
     "PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LOGOUT","CHAT_MSG_ADDON","CHAT_MSG_CHANNEL_NOTICE",
-    "PARTY_INVITE_REQUEST","GROUP_ROSTER_UPDATE","TRADE_REQUEST","TRADE_SHOW","TRADE_UPDATE",
+    "PARTY_INVITE_REQUEST","GROUP_ROSTER_UPDATE","GUILD_ROSTER_UPDATE","PLAYER_GUILD_UPDATE",
+    "TRADE_REQUEST","TRADE_SHOW","TRADE_UPDATE",
     "ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN",
     "TRADE_CLOSED","TRADE_REQUEST_CANCEL","UI_INFO_MESSAGE","UI_ERROR_MESSAGE",
     "TRADE_SKILL_SHOW","TRADE_SKILL_CLOSE","TRADE_SKILL_LIST_UPDATE",
