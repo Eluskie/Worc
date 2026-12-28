@@ -480,6 +480,7 @@ local function whisperCrafter(offer)
     W.read(open,"")
     box=W.read(active)
     if not box then W.message("Could not open a whisper") return end
+    if box:GetText()~="" then W.message("Finish your chat message first") return end
     -- Forever names may contain spaces. Set the recipient separately from the text.
     if box.SetChatType and box.SetTellTarget then
         box:SetChatType("WHISPER")
@@ -550,16 +551,19 @@ local function drawChoose(q)
     drawMaterials(p,q.id)
     local offers=W.results()
     local selected
-    if p.manual then
-        -- Keep a manual choice tied to its price and action even as rows reorder.
+    -- Promote a late guild match unless the player already picked a row.
+    -- A new quote for the same crafter still needs an explicit selection.
+    local first=offers[1]
+    if first and not p.manual and (not p.key or first.key~=p.key or first.guildOnly~=p.guildOnly) then
+        p.key,p.fee,p.guildOnly=first.key,first.fee,first.guildOnly
+    end
+    if p.key then
         for _,offer in ipairs(offers) do
             if offer.key==p.key and offer.fee==p.fee and offer.guildOnly==p.guildOnly then
                 selected=offer
                 break
             end
         end
-    else
-        selected=offers[1]
     end
     p.total,p.selected=#offers,selected
     p.reviews:SetShown(selected~=nil)
@@ -670,7 +674,7 @@ local function drawWork()
         return a.name < b.name
     end)
     ui.profTitle:SetText(#entries>0 and "Professions" or "No professions")
-    ui.guildHint:SetText(IsInGuild() and "Guildmates can find you even when off" or "Accept requests from other players")
+    ui.guildHint:SetText(IsInGuild() and "Guildmates can still find your recipes" or "Accept requests from other players")
     ui.toggle:SetAlpha((W.canWork() or W.online) and 1 or .6)
     tint(ui.toggle.bg, W.online and (W.workSignal() and green or gold) or field)
     local shift=W.online and 283 or 267

@@ -142,8 +142,8 @@ function W.whisper(player,msg,urgent)
 end
 local function publish(msg)
     local id = index()
-    local channelOK = id>0 and send("CHANNEL",id,msg,msg=="X")
     local guildOK = IsInGuild() and send("GUILD",nil,msg,msg=="X")
+    local channelOK = id>0 and send("CHANNEL",id,msg,msg=="X")
     local group = groupChannel()
     local groupOK = group and send(group,nil,msg,msg=="X")
     return channelOK or guildOK or groupOK or false, guildOK or groupOK or false
@@ -378,9 +378,10 @@ function W.network()
     for k,v in pairs(offers) do if now-v.at>=26 then offers[k]=nil end end
     for k,v in pairs(contacts) do if now-v.at>150 and (v.explicit or 0)<now then contacts[k]=nil end end
     local active=W.online or W.visible or W.order or net.probe or W.sharingReviews()
+    -- An idle guild crafter still needs the add-on prefix to receive searches.
+    if not net.registered and (active or IsInGuild()) and now-net.lastRegister>=10 then register() end
     if active then
         idle=now+30
-        if not net.registered and now-net.lastRegister>=10 then register() end
         if not net.registered then return end
         checkChannel(now)
         local q=W.query

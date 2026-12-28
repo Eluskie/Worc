@@ -16,7 +16,7 @@ local function setup(client)
     client.env.GetGuildRosterInfo = function(index)
         local member = client.roster[index]
         if member then
-            return member.name, "Member", 1, 60, "Paladin", "Stormwind City", "", "", member.online
+            return member.name, "Member", 1, 60, "Paladin", "Stormwind City", "", "", member.online, nil, nil, nil, nil, member.mobile
         end
     end
 end
@@ -119,6 +119,21 @@ buyer:drain()
 whisper:Click()
 assert(box.chatType=="WHISPER" and box.tellTarget==crafterName and box.text:find("Crusader"), "draft targets the full crafter name and recipe")
 assert(not buyer.ns.order and #packets(buyer, "B") == 0, "the Whisper button does not book")
+box.text="Unsaved draft"
+whisper:Click()
+assert(box.text=="Unsaved draft", "existing chat draft is preserved")
+buyer.activeBox=nil
+local modern = {text=""}
+function modern:GetText() return self.text end
+function modern:SetText(text) self.text=text end
+function modern:SetChatType(kind) self.kind=kind end
+function modern:SetTellTarget(target) self.target=target end
+buyer.env.ChatFrameUtil = {
+    OpenChat=function() buyer.activeBox=modern end,
+    GetActiveWindow=function() return buyer.activeBox end,
+}
+whisper:Click()
+assert(modern.kind=="WHISPER" and modern.target==crafterName and modern.text:find("Crusader"), "modern whisper draft")
 buyer.ns.request(ask)
 assert(not buyer.ns.order and #packets(buyer, "B") == 0, "direct booking rejects an ask row")
 deliver(guild, buyerName, "WHISPER", "B:" .. sid .. ":123:" .. recipe .. ":0")
@@ -150,12 +165,39 @@ end
 assert(activeRow and activeRow.guild and not activeRow.guildOnly and activeRow.place and activeRow.fee == 700 and activeRow.tag,
     "regular guild offers retain their booking details")
 
+local ui = buyer.ns.ui
+assert(ui.choose.selected==activeRow and ui.choose.rows[1].guild:IsShown(), "new guild offers take priority")
+ui.choose.rows[3]:Click()
+buyer:receive(reply)
+assert(ui.choose.selected.key==buyer.ns.key(publicName), "manual selection survives new replies")
+ui.choose.rows[2]:Click()
+assert(ui.destination==nil and ui.choose.rows[2].price:GetText()=="", "no map destination or price for a whisper")
+buyer.roster[2].mobile = true
+buyer:event("GUILD_ROSTER_UPDATE")
+buyer:receive(reply)
+assert(#buyer.ns.results()==2, "mobile-only members do not appear")
+buyer.roster[2].mobile = false
+buyer:event("GUILD_ROSTER_UPDATE")
+buyer:receive(reply)
+assert(#buyer.ns.results()==3, "in-game guildmate can reappear")
 buyer.roster[2].online = false
 buyer:event("GUILD_ROSTER_UPDATE")
 rows = buyer.ns.results()
 assert(#rows == 2 and not buyer.ns.current(ask), "roster logout removes the ask row")
 buyer:receive(reply)
 assert(#buyer.ns.results() == 2, "an offline guild crafter cannot re-add an ask row")
+
+active.ns.availability(false)
+for _,message in ipairs(active:drain()) do
+    if message.channel=="GUILD" and message.text=="X" then buyer:receive(message) end
+end
+active:step(1)
+active:receive(query)
+local changed=packets(active,"GK","WHISPER")
+assert(#changed==1,"switching off still answers guild searches")
+buyer:receive(changed[1])
+rows=buyer.ns.results()
+assert(#rows==2 and rows[1].guildOnly and rows[1].fee==nil, "withdrawn quote becomes a whisper without duplicates")
 
 buyer.roster[2].online = true
 buyer:event("GUILD_ROSTER_UPDATE")
@@ -168,4 +210,18 @@ assert(#buyer.ns.results() == 1, "fresh guild reply is accepted after roster log
 buyer:step(27)
 assert(#buyer.ns.results() == 0, "guild ask expires without another reply")
 
+local query2 = "Q:" .. buyer.ns.query.sid .. ":" .. recipe
+public:step(27)
+deliver(public,buyerName,"CHANNEL",query2)
+buyer:receive(assert(packets(public,"O","WHISPER")[1]))
+assert(ui.choose.selected and not ui.choose.selected.guild, "public result works on its own")
+guild:step(27)
+deliver(guild,buyerName,"GUILD",query2)
+buyer:receive(assert(packets(guild,"GK","WHISPER")[1]))
+assert(ui.choose.selected.guildOnly, "late guild response takes priority over a public default")
+buyer.guild=false
+buyer:event("PLAYER_GUILD_UPDATE","player")
+assert(#buyer.ns.results()==1 and not buyer.ns.results()[1].guild, "leaving guild clears guild-only results")
+buyer.ns.request(buyer.ns.results()[1])
+assert(buyer.ns.order and #packets(buyer,"B","WHISPER")==1, "public booking is still available")
 print("guild discovery smoke tests passed")
