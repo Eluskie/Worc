@@ -67,7 +67,7 @@ def render(rows):
             if v=='solid':
                 tile=Image.new('RGBA',(w,h),color)
             elif v.isdecimal():
-                if mapped:continue
+                if mapped or W==360:continue
                 mapped=True
                 x,y,w,h=box(ids[row['parent']])
                 tile=illustration(w,h)
@@ -80,7 +80,7 @@ def render(rows):
             else:continue
             result.alpha_composite(tile,(x,y))
         if kind=='fontstring' and v:
-            typ=font(row['size'],row['size']>=16)
+            typ=font(row['size'],row['size']>=18)
             if d.textlength(v,font=typ)>w+S:
                 print('Label width check',v,round(d.textlength(v,font=typ)/S),w/S)
                 while len(v)>1 and d.textlength(v+'…',font=typ)>w:v=v[:-1]
@@ -92,11 +92,11 @@ def render(rows):
     return result.convert('RGB')
 layouts=load()
 print("Rendered states",list(layouts))
-for state in ['local','selected','no-art','order','stale','combat','colocated']:
+for state in ['local','selected','no-art','order','stale','combat','colocated','recipes']:
     if state not in layouts: continue
     pic=render(layouts[state])
     pic.save('proof/'+state+'.png')
-    if state in ['local','selected','no-art']:
+    if state in ['local','selected','recipes']:
         buff=io.BytesIO()
         pic.resize((pic.width//2,pic.height//2),Image.Resampling.LANCZOS).save(buff,format='JPEG',quality=84,optimize=True)
         s=base64.b64encode(buff.getvalue()).decode()

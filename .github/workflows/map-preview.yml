@@ -19,7 +19,7 @@ jobs:
       - name: Exercise the recipe list
         run: lua5.3 tests/preview_phone.lua >phone.tsv
       - name: Check Lua
-        if: always() and exercise map controls
+        if: always()
         run: |
           for f in Wurk/*.lua; do luac5.1 -p "$f"; done
           lua5.1 tests/map-panel.lua
