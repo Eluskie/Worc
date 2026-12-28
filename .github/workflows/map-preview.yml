@@ -1,0 +1,35 @@
+name: Meeting map preview
+on:
+  push:
+    branches: ['preview/meeting-map']
+    paths: ['Wurk/**','tests/**','.github/workflows/map-preview.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends lua5.1 lua5.3 python3-pil fonts-dejavu-core
+      - name: Check Lua and exercise map controls
+        run: |
+          for f in Wurk/*.lua; do luac5.1 -p "$f"; done
+          lua5.1 tests/map-panel.lua
+          lua5.3 tests/map-panel.lua
+          lua5.3 tests/map-panel.lua --dump >layout.tsv
+          mkdir -p proof
+          /usr/bin/python3 tests/preview_map.py
+      - run: |
+          git archive --format=zip -o Worc-map-preview.zip HEAD Wurk
+          unzip -tq Worc-map-preview.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Worc-map-preview
+          path: |
+            Worc-map-preview.zip
+            proof
