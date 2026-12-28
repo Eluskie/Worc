@@ -46,7 +46,7 @@ local function button(parent, x, y, width, height, label, action, hint, accent)
     local b = CreateFrame("Button", nil, parent)
     anchor(b, parent, x, y, width, height)
     local bg = asset(b, "Chip", 0, 0, width, height, "BACKGROUND")
-    bg:SetVertexColor(.31,.23,.17)
+    bg:SetVertexColor(.56,.43,.32)
     local face = asset(b, "Chip", 1, 1, width - 2, height - 2, "BORDER")
     local color = accent and GOLD or PAPER
     local icon
@@ -59,14 +59,14 @@ local function button(parent, x, y, width, height, label, action, hint, accent)
             cross = fill(b, "OVERLAY", (width - 2) / 2, (height - 12) / 2, 2, 12, unpack(color))
         end
     else
-        b.label = text(b, 1, 0, width - 2, height, 12, color, label, "CENTER")
+        b.label = text(b, 1, 0, width - 2, height, 13, color, label, "CENTER")
     end
 
     local hover, pressed
     local function paint(self)
         local enabled = self:IsEnabled()
         local shade = enabled and (pressed and .76 or hover and 1.3 or 1) or .72
-        local r, g, blue = .20, .15, .12
+        local r, g, blue = .25, .18, .14
         if accent then r, g, blue = .33, .24, .15 end
         face:SetVertexColor(r * shade, g * shade, blue * shade)
         bg:SetAlpha(enabled and 1 or .48)
@@ -295,13 +295,13 @@ local function render()
         panel.title:SetText(entry.name or role)
         panel.location:SetText(place ~= "" and place or "Location unavailable")
         panel.destination:SetText(role .. (current and "" or "  ·  Last seen"))
-        panel.player:SetText(px and "Your position" or "Off this map")
+        panel.player:SetText(px and "Your position" or (precise and here.map ~= p.map and "Off this map" or ""))
         if precise then
             coords = ("Approx. %d, %d"):format(math.floor(p.x * 100 + .5), math.floor(p.y * 100 + .5))
         end
     end
     panel.destination:SetShown(not localMap)
-    panel.player:SetShown(not localMap)
+    panel.player:SetShown(not localMap and precise)
     panel.playerIcon:SetShown(not localMap and px ~= nil)
     panel.coords:SetText(coords)
     local markerX = 497 - math.ceil(panel.coords:GetStringWidth()) - 25
@@ -417,8 +417,8 @@ local function buildPanel(phone)
     local bg = asset(panel, "MapPanel", 0, 0, PANEL_WIDTH, PANEL_HEIGHT, "BACKGROUND")
     bg:SetVertexColor(.22,.16,.13)
     panel.title = text(panel, 16, 10, 340, 26, 19, PAPER, nil, nil, true)
-    panel.location = text(panel, 16, 34, 329, 17, 12, SOFT)
-    panel.destination = text(panel, 346, 34, 151, 17, 12, GOLD, nil, "RIGHT")
+    panel.location = text(panel, 16, 34, 329, 17, 13, SOFT)
+    panel.destination = text(panel, 346, 34, 151, 17, 13, GOLD, nil, "RIGHT")
     panel.coords = text(panel, 375, 12, 122, 26, 13, PAPER, nil, "RIGHT")
     panel.hereIcon = asset(panel, "Here", 0, 0, 20, 20)
     panel.destinationIcon = asset(panel, "Destination", 0, 0, 20, 20)

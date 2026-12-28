@@ -250,6 +250,14 @@ check(inactive(panel.waypoint), "local map offers to set a destination waypoint"
 check(tiles() > 0 and not panel.empty:IsVisible(), "local map art did not render")
 emit("local")
 local scale = panel.scale
+check(scale >= panel.canvas:GetWidth()/1002 and scale < 2*panel.canvas:GetHeight()/668,
+    "initial city view should show context and fill the canvas")
+check(panel.coords:GetText() == "65.0, 68.0", "local coordinates are not shown to a tenth")
+for i = 1, 10 do panel.minus:Click() end
+check(inactive(panel.minus) and not inactive(panel.plus), "zoom out did not stop at map fit")
+for i = 1, 12 do panel.plus:Click() end
+check(inactive(panel.plus) and not inactive(panel.minus), "zoom in did not stop at the detail limit")
+panel.reset:Click()
 panel.plus:Click()
 check(panel.scale > scale, "zoom in failed to increase map scale")
 check(tiles() > 0, "zoom clipped the whole map")

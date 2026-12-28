@@ -210,7 +210,7 @@ local function tab(f,x,value,asset)
     b.icon=tex(b,asset,41,5,22,22)
     if value=="Reviews" then tex(b,"Selected",42,6,20,20,paper,"OVERLAY") end
     b.text=label(b,0,28,104,20,13,dim,value,"CENTER")
-    b.active=bar(b,36,0,32,2,red)
+    b.active=bar(b,36,-2,32,2,red)
     b.active:Hide()
     return b
 end

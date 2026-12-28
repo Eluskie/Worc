@@ -43,3 +43,26 @@ for _,tab in ipairs({ui.workTab,ui.reviewsTab,ui.findTab}) do
         assert(other.active:IsVisible()==(other==tab))
     end
 end
+
+local function L(c)
+    local function channel(x)
+        if x<=.04045 then return x/12.92 end
+        return ((x+.055)/1.055)^2.4
+    end
+    return .2126*channel(c[1])+.7152*channel(c[2])+.0722*channel(c[3])
+end
+local function contrast(label,bg)
+    local ratio=(L(bg)+.05)/(L(label.textColor)+.05)
+    assert(ratio>=4.5, label.text.." has low contrast")
+    io.stderr:write(("%s contrast %.2f:1\n"):format(label.text,ratio))
+end
+local paper={1,.976,.945}
+contrast(ui.placeholder,ui.placeholder.parent.regions[1].vertexColor)
+contrast(ui.rows[1].detail,paper)
+contrast(ui.rows[1].nameText,paper)
+contrast(ui.findTab.text,paper)
+contrast(ui.workTab.text,paper)
+ui.search:SetText("Mooncloth Bag")
+assert(not ui.placeholder:IsShown() and ui.rows[1].value.title=="Mooncloth Bag")
+ui.search:SetText("")
+assert(ui.placeholder:IsShown())
