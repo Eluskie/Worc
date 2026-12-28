@@ -4,8 +4,11 @@ local map = C_Map or {}
 local read = W.read
 local art = "Interface\\AddOns\\Wurk\\Media\\"
 local panel, selected, orderMap, localMap, compact
-local WIDTH, HEIGHT = 520, 262
-local INK, SOFT, AMBER, BLUE = {.12,.10,.09}, {.37,.32,.28}, {.76,.15,.09}, {.09,.34,.72}
+local WIDTH, HEIGHT = 520, 312
+local PANEL_WIDTH, PANEL_HEIGHT = 552, 416
+local PAPER, SOFT, GOLD, BLUE = {.99,.93,.84}, {.78,.69,.59}, {.98,.79,.53}, {.68,.82,1}
+local FONT = ChatFontNormal and ChatFontNormal:GetFont() or STANDARD_TEXT_FONT
+local ZOOM_STEP = 1.34
 
 local function anchor(region, parent, x, y, width, height)
     region:ClearAllPoints()
@@ -13,9 +16,9 @@ local function anchor(region, parent, x, y, width, height)
     region:SetSize(width, height)
 end
 
-local function text(parent, x, y, width, height, size, color, value, justify)
+local function text(parent, x, y, width, height, size, color, value, justify, bold)
     local region = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    local font = region:GetFont() or STANDARD_TEXT_FONT
+    local font = (bold and GameFontNormalLarge and GameFontNormalLarge:GetFont()) or FONT or region:GetFont()
     region:SetFont(font, size)
     region:SetTextColor(unpack(color))
     region:SetJustifyH(justify or "LEFT")
@@ -32,16 +35,69 @@ local function fill(parent, layer, x, y, width, height, r, g, b, a)
     return region
 end
 
-local function button(parent, x, y, width, height, label, action)
+local function asset(parent, name, x, y, width, height, layer)
+    local region = parent:CreateTexture(nil, layer or "OVERLAY")
+    region:SetTexture(art .. name)
+    anchor(region, parent, x, y, width, height)
+    return region
+end
+
+local function button(parent, x, y, width, height, label, action, hint, accent)
     local b = CreateFrame("Button", nil, parent)
     anchor(b, parent, x, y, width, height)
-    local bg = b:CreateTexture(nil,"BACKGROUND")
-    bg:SetTexture(art..(width<60 and "Circle" or "Chip"))
-    bg:SetVertexColor(.94,.90,.86)
-    anchor(bg,b,0,0,width,height)
-    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    b.label = text(b, 0, 0, width, height, 12, INK, label, "CENTER")
+    local bg = asset(b, "Chip", 0, 0, width, height, "BACKGROUND")
+    bg:SetVertexColor(.56,.43,.32)
+    local face = asset(b, "Chip", 1, 1, width - 2, height - 2, "BORDER")
+    local color = accent and GOLD or PAPER
+    local icon
+    local cross
+    if label == "Close" then
+        icon = asset(b, "Close", (width - 13) / 2, (height - 13) / 2, 13, 13)
+    elseif label == "+" or label == "-" then
+        icon = fill(b, "OVERLAY", (width - 12) / 2, (height - 2) / 2, 12, 2, unpack(color))
+        if label == "+" then
+            cross = fill(b, "OVERLAY", (width - 2) / 2, (height - 12) / 2, 2, 12, unpack(color))
+        end
+    else
+        b.label = text(b, 1, 0, width - 2, height, 13, color, label, "CENTER")
+    end
+
+    local hover, pressed
+    local function paint(self)
+        local enabled = self:IsEnabled()
+        local shade = enabled and (pressed and .76 or hover and 1.3 or 1) or .72
+        local r, g, blue = .25, .18, .14
+        if accent then r, g, blue = .33, .24, .15 end
+        face:SetVertexColor(r * shade, g * shade, blue * shade)
+        bg:SetAlpha(enabled and 1 or .48)
+        local alpha = enabled and 1 or .44
+        if self.label then self.label:SetAlpha(alpha) end
+        if icon then icon:SetVertexColor(color[1], color[2], color[3], alpha) end
+        if cross then cross:SetVertexColor(color[1], color[2], color[3], alpha) end
+    end
+
+    local function leave(self)
+        hover, pressed = false, false
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        paint(self)
+    end
+    b:SetScript("OnEnter", function(self)
+        hover = true
+        paint(self)
+        if hint and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(hint)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", leave)
+    b:SetScript("OnHide", leave)
+    b:SetScript("OnDisable", leave)
+    b:SetScript("OnEnable", paint)
+    b:SetScript("OnMouseDown", function(self) pressed = true paint(self) end)
+    b:SetScript("OnMouseUp", function(self) pressed = false paint(self) end)
     b:SetScript("OnClick", action)
+    paint(b)
     return b
 end
 
@@ -78,13 +134,29 @@ local function position(view, lw, lh, p, px, py)
             (HEIGHT - 72) / math.max(lh * math.abs(p.y - py), 1))
         scale = math.max(fit, scale)
     end
-    if view == compact and not px then scale = fit * 3 end
-    scale = clamp(scale * view.zoom, fit, fit * 8)
-    local function origin(center, size, viewport, pan)
-        if size <= viewport then return (viewport - size) / 2 end
-        return clamp(viewport / 2 - center * size + pan, viewport - size, 0)
+    if view == compact then
+        if not px then scale = fit * 3 end
+        scale = clamp(scale * view.zoom, fit, fit * 8)
+    else
+        local fillScale = math.max(WIDTH / lw, HEIGHT / lh)
+        local overview = math.min(fit * 1.55, math.max(fillScale, fit * 1.25))
+        scale = px and math.min(overview, scale) or overview
+        view.minZoom = math.log(fit / scale) / math.log(ZOOM_STEP)
+        view.maxZoom = math.log(fit * 4.5 / scale) / math.log(ZOOM_STEP)
+        scale = scale * ZOOM_STEP ^ clamp(view.zoom, view.minZoom, view.maxZoom)
     end
-    return scale, origin(cx, lw * scale, WIDTH, view.panX), origin(cy, lh * scale, HEIGHT, view.panY)
+    local function origin(center, size, viewport, pan)
+        if size <= viewport then return (viewport - size) / 2, 0, 0 end
+        local centered = viewport / 2 - center * size
+        local minimum, maximum = viewport - size - centered, -centered
+        return centered + clamp(pan, minimum, maximum), minimum, maximum
+    end
+    local x, minX, maxX = origin(cx, lw * scale, WIDTH, view.panX)
+    local y, minY, maxY = origin(cy, lh * scale, HEIGHT, view.panY)
+    if view == panel then
+        view.minPanX, view.maxPanX, view.minPanY, view.maxPanY = minX, maxX, minY, maxY
+    end
+    return scale, x, y
 end
 
 local function textureSize(size)
@@ -191,8 +263,9 @@ local function canPin(p)
 end
 
 local function render()
-    local entry = localMap and {place=W.here()} or orderMap or selected
-    if not entry then panel:Hide() return end
+    if not (localMap or orderMap or selected) then panel:Hide() return end
+    local here = W.here()
+    local entry = localMap and {place=here} or orderMap or selected
     if (orderMap and (orderMap ~= W.order or not W.ui.job:IsShown()))
         or (selected and (W.order or not W.query or W.query.sid ~= selected.sid or not W.ui.choose:IsShown())) then
         panel:Hide()
@@ -203,27 +276,49 @@ local function render()
             if offer.key == selected.key and offer.fee == selected.fee then selected, entry = offer, offer break end
         end
     end
-    local p, here = entry.place, W.here()
-    local role = localMap and "Your location" or entry.seller and "Customer" or "Crafter"
+    local p = entry.place
     local current = not selected or W.current(selected)
-    panel.title:SetText(entry.name or role)
-    local place = W.where(p)
-    panel.location:SetText(place ~= "" and place or "Location unavailable")
-    panel.destination:SetText(localMap and "" or role .. (current and "" or " (last seen)"))
-    panel.coords:SetText(isPoint(p) and ("%d, %d  ·  Approximate"):format(
-        math.floor(p.x * 100 + .5), math.floor(p.y * 100 + .5)) or "")
+    local precise = isPoint(p)
+    local px, py
+    if precise and not localMap then px, py = playerOn(p.map, here) end
+
+    local coords = ""
+    if localMap then
+        local hasSubzone = here.sub and here.sub ~= "" and here.sub ~= here.zone
+        local title = hasSubzone and here.sub or W.where(here)
+        panel.title:SetText(title ~= "" and title or "Location unavailable")
+        panel.location:SetText(hasSubzone and here.zone or "")
+        if precise then coords = ("%.1f, %.1f"):format(p.x * 100, p.y * 100) end
+    else
+        local role = entry.seller and "Customer" or "Crafter"
+        local place = W.where(p)
+        panel.title:SetText(entry.name or role)
+        panel.location:SetText(place ~= "" and place or "Location unavailable")
+        panel.destination:SetText(role .. (current and "" or "  ·  Last seen"))
+        panel.player:SetText(px and "Your position" or (precise and here.map ~= p.map and "Off this map" or ""))
+        if precise then
+            coords = ("Approx. %d, %d"):format(math.floor(p.x * 100 + .5), math.floor(p.y * 100 + .5))
+        end
+    end
+    panel.destination:SetShown(not localMap)
+    panel.player:SetShown(not localMap and precise)
+    panel.playerIcon:SetShown(not localMap and px ~= nil)
+    panel.coords:SetText(coords)
+    local markerX = 497 - math.ceil(panel.coords:GetStringWidth()) - 25
+    anchor(panel.hereIcon, panel, markerX, 15, 20, 20)
+    anchor(panel.destinationIcon, panel, markerX, 15, 20, 20)
+    panel.hereIcon:SetShown(localMap and precise)
+    panel.destinationIcon:SetShown(not localMap and precise)
     panel.world:SetShown(p and p.map and p.map > 0 and type(OpenWorldMap) == "function")
     panel.waypoint:SetShown(not localMap and current and not not canPin(p))
-    panel.world:SetEnabled(not W.combat())
-    panel.waypoint:SetEnabled(not W.combat())
+    local safe = not W.combat()
+    panel.world:SetEnabled(safe)
+    panel.waypoint:SetEnabled(safe)
 
-    local px, py
-    if isPoint(p) then px, py = playerOn(p.map, here) end
-    panel.player:SetText(px and "You" or (here.zone ~= "" and "You: " .. here.zone or "Your location unavailable"))
     panel.selfOnly=localMap
     local mapID, x, y = p and p.map, p and p.x, p and p.y
     if panel.lastMap ~= mapID then
-        panel.zoom, panel.panX, panel.panY = 1, 0, 0
+        panel.zoom, panel.panX, panel.panY = 0, 0, 0
     end
     -- A waypoint belongs to the coordinates the player clicked. Moving it
     -- to a new location requires another click, even within the same zone.
@@ -255,19 +350,25 @@ local function render()
     end
     panel.empty:SetText(isPoint(p) and "Map art unavailable here" or "Precise location unavailable")
     panel.empty:SetShown(not shown)
-    panel.minus:SetEnabled(shown == true and panel.zoom > .34)
-    panel.plus:SetEnabled(shown == true and panel.zoom < 2.7)
+    panel.minus:SetEnabled(shown == true and panel.zoom > panel.minZoom + .001)
+    panel.plus:SetEnabled(shown == true and panel.zoom < panel.maxZoom - .001)
+    panel.reset:SetEnabled(shown == true)
     panel.retry = GetTime() + (shown and 4 or 1)
 end
 
 local function zoom(delta)
     if panel.empty:IsShown() then return end
-    panel.zoom = clamp(panel.zoom * (delta > 0 and 1.4 or 1 / 1.4), .34, 2.7)
+    if delta == 0 then return end
+    local step = clamp(panel.zoom, panel.minZoom, panel.maxZoom)
+    local nextStep = delta > 0 and math.floor(step + .001) + 1 or math.ceil(step - .001) - 1
+    nextStep = clamp(nextStep, panel.minZoom, panel.maxZoom)
+    if math.abs(nextStep - step) <= .001 then return end
+    panel.zoom = nextStep
     render()
 end
 
 local function resetView()
-    panel.zoom, panel.panX, panel.panY, panel.data = 1, 0, 0, nil
+    panel.zoom, panel.panX, panel.panY, panel.data = 0, 0, 0, nil
 end
 
 function W.openMeetMap()
@@ -304,8 +405,8 @@ end
 local function buildPanel(phone)
     panel = CreateFrame("Frame", "WurkMeetMap", phone)
     panel.width,panel.height = WIDTH,HEIGHT
-    panel:SetSize(552, 399)
-    panel:SetScale(math.min(1,(UIParent:GetWidth()-16)/552,(UIParent:GetHeight()-16)/399)/phone:GetScale())
+    panel:SetSize(PANEL_WIDTH, PANEL_HEIGHT)
+    panel:SetScale(math.min(1,(UIParent:GetWidth()-16)/PANEL_WIDTH,(UIParent:GetHeight()-16)/PANEL_HEIGHT)/phone:GetScale())
     panel:SetPoint("CENTER", UIParent, "CENTER")
     panel:SetFrameStrata("FULLSCREEN_DIALOG")
     panel:SetFrameLevel(phone:GetFrameLevel() + 30)
@@ -313,19 +414,24 @@ local function buildPanel(phone)
     panel:SetClampedToScreen(true)
     panel:Hide()
     table.insert(UISpecialFrames, "WurkMeetMap")
-    local bg=panel:CreateTexture(nil,"BACKGROUND")
-    bg:SetTexture(art.."MapPanel")
-    anchor(bg,panel,0,0,552,399)
-    panel.title = text(panel, 16, 11, 460, 28, 19, INK)
-    panel.location = text(panel, 16, 39, 505, 22, 13, SOFT)
-    button(panel, 472, 13, 64, 30, "Close", function() panel:Hide() end)
+    local bg = asset(panel, "MapPanel", 0, 0, PANEL_WIDTH, PANEL_HEIGHT, "BACKGROUND")
+    bg:SetVertexColor(.22,.16,.13)
+    panel.title = text(panel, 16, 10, 340, 26, 19, PAPER, nil, nil, true)
+    panel.location = text(panel, 16, 34, 329, 17, 13, SOFT)
+    panel.destination = text(panel, 346, 34, 151, 17, 13, GOLD, nil, "RIGHT")
+    panel.coords = text(panel, 375, 12, 122, 26, 13, PAPER, nil, "RIGHT")
+    panel.hereIcon = asset(panel, "Here", 0, 0, 20, 20)
+    panel.destinationIcon = asset(panel, "Destination", 0, 0, 20, 20)
+    panel.close = button(panel, 507, 11, 29, 29, "Close", function() panel:Hide() end, "Close map")
     panel:SetScript("OnHide", function()
         selected, orderMap, localMap = nil, nil, nil
         panel.canvas:SetScript("OnUpdate", nil)
     end)
     panel.canvas = CreateFrame("Frame", nil, panel)
-    anchor(panel.canvas, panel, 16, 69, WIDTH, HEIGHT)
-    fill(panel.canvas, "BACKGROUND", 0, 0, WIDTH, HEIGHT, .07, .054, .05, 1)
+    anchor(panel.canvas, panel, 16, 60, WIDTH, HEIGHT)
+    fill(panel, "BORDER", 14, 58, WIDTH + 4, HEIGHT + 4, .11, .073, .051)
+    fill(panel, "ARTWORK", 15, 59, WIDTH + 2, HEIGHT + 2, .47, .34, .23)
+    fill(panel.canvas, "BACKGROUND", 0, 0, WIDTH, HEIGHT, .095, .070, .057)
     panel.canvas:EnableMouseWheel(true)
     panel.canvas:SetScript("OnMouseWheel", function(_, delta) zoom(delta) end)
     panel.canvas:EnableMouse(true)
@@ -336,42 +442,41 @@ local function buildPanel(phone)
         self:SetScript("OnUpdate", function(canvas)
             local x, y = GetCursorPosition()
             local scale = canvas:GetEffectiveScale()
-            panel.panX = clamp(panel.panX + (x - previousX) / scale, -WIDTH * 8, WIDTH * 8)
-            panel.panY = clamp(panel.panY + (previousY - y) / scale, -HEIGHT * 8, HEIGHT * 8)
+            local panX = clamp(panel.panX, panel.minPanX, panel.maxPanX)
+            local panY = clamp(panel.panY, panel.minPanY, panel.maxPanY)
+            panel.panX = clamp(panX + (x - previousX) / scale, panel.minPanX, panel.maxPanX)
+            panel.panY = clamp(panY + (previousY - y) / scale, panel.minPanY, panel.maxPanY)
             previousX, previousY = x, y
             render()
         end)
     end)
     panel.canvas:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     panel.tiles = {}
-    panel.empty = text(panel.canvas, 0, 100, WIDTH, 50, 15, SOFT, nil, "CENTER")
-    local function pin(size, color, layer)
+    panel.empty = text(panel.canvas, 0, (HEIGHT - 34) / 2, WIDTH, 34, 15, SOFT, nil, "CENTER")
+    local function pin(name, size, layer)
         local t = panel.canvas:CreateTexture(nil, "ARTWORK", nil, layer)
-        t:SetTexture(art .. "Circle")
-        t:SetVertexColor(unpack(color))
+        t:SetTexture(art .. name)
         t:SetSize(size, size)
         return t
     end
-    -- Draw the larger player marker underneath so both colors show if the pins overlap.
-    panel.you = pin(24,{1,1,1},1)
-    panel.you:SetTexture(art.."Here")
-    panel.them = pin(28,{1,1,1},2)
-    panel.them:SetTexture(art.."Destination")
-    panel.minus = button(panel, 451, 77, 34, 28, "-", function() zoom(-1) end)
-    panel.plus = button(panel, 491, 77, 34, 28, "+", function() zoom(1) end)
-    panel.plus:SetFrameLevel(panel.canvas:GetFrameLevel()+2)
-    panel.minus:SetFrameLevel(panel.canvas:GetFrameLevel()+2)
-    panel.destination = text(panel, 16, 334, 185, 26, 12, AMBER)
-    panel.player = text(panel, 203, 334, 183, 26, 12, BLUE)
-    panel.coords = text(panel, 376, 334, 160, 26, 12, SOFT, nil, "RIGHT")
-    panel.world = button(panel, 16, 361, 114, 28, "World map", function()
+    -- Draw the destination over the player marker when they overlap.
+    panel.you = pin("Here", 24, 1)
+    panel.them = pin("Destination", 28, 2)
+    local row = 383
+    panel.minus = button(panel, 16, row, 30, 25, "-", function() zoom(-1) end, "Zoom out")
+    panel.plus = button(panel, 50, row, 30, 25, "+", function() zoom(1) end, "Zoom in")
+    panel.reset = button(panel, 86, row, 88, 25, "Recenter",
+        function() resetView() render() end, "Recenter map\nDrag to pan · Scroll to zoom")
+    panel.playerIcon = asset(panel, "Here", 192, row + 2, 20, 20)
+    panel.player = text(panel, 216, row, 94, 25, 12, BLUE)
+    panel.world = button(panel, 430, row, 106, 25, "World map", function()
         local p = localMap and W.here() or (orderMap or selected).place
         if not W.combat() and p and p.map > 0 then
             local ok = pcall(OpenWorldMap, p.map)
             if ok then panel:Hide() else panel.title:SetText("World map unavailable") end
         end
-    end)
-    panel.waypoint = button(panel, 138, 361, 114, 28, "Set waypoint", function()
+    end, "Open this area on the world map")
+    panel.waypoint = button(panel, 313, row, 111, 25, "Set waypoint", function()
         local p = localMap and W.here() or (orderMap or selected).place
         if W.combat() or not canPin(p) or (selected and not W.current(selected)) then return end
         local point = read(UiMapPoint.CreateFromCoordinates, p.map, p.x, p.y)
@@ -382,8 +487,7 @@ local function buildPanel(phone)
         else
             panel.waypoint.label:SetText("Pin unavailable")
         end
-    end)
-    button(panel, 428, 361, 108, 28, "Reset view", function() resetView() render() end)
+    end, "Set a world map waypoint", true)
 end
 
 
@@ -489,7 +593,7 @@ function W.drawMeetMap(entry)
     view.retry=GetTime()+(shown and 4 or 1)
     view.empty:SetShown(not shown)
     if not shown then
-        view.empty:SetText(isPoint(p) and ("Approx. %d, %d"):format(p.x*100+.5,p.y*100+.5)
+        view.empty:SetText(isPoint(p) and ("Approx. %d, %d"):format(math.floor(p.x*100+.5),math.floor(p.y*100+.5))
             or "Precise location unavailable")
     end
 end
