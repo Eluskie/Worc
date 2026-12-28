@@ -1,9 +1,9 @@
 local _, W = ...
 local art = "Interface\\AddOns\\Wurk\\Media\\"
 local font = ChatFontNormal and ChatFontNormal:GetFont() or STANDARD_TEXT_FONT
-local ink,dim,red = {.1176,.098,.094},{.395,.35,.32},{.769,.14,.085}
-local paper,rule,field = {1,.976,.945},{.89,.85,.81},{.936,.905,.866}
-local green,gold={.07,.53,.31},{.78,.44,.03}
+local ink,dim,red = {23/255,21/255,22/255},{62/255,56/255,54/255},{154/255,29/255,16/255}
+local paper,rule,field = {1,.976,.945},{202/255,195/255,189/255},{221/255,216/255,210/255}
+local green,gold={10/255,100/255,59/255},{118/255,80/255,0}
 local ui = {tab="Find", offset=0, rows={}, professions={}}
 W.ui = ui
 local function pin(f,parent,x,y,w,h)
@@ -209,7 +209,9 @@ local function tab(f,x,value,asset)
     end)
     b.icon=tex(b,asset,41,5,22,22)
     if value=="Reviews" then tex(b,"Selected",42,6,20,20,paper,"OVERLAY") end
-    b.text=label(b,0,28,104,20,12,dim,value,"CENTER")
+    b.text=label(b,0,28,104,20,13,dim,value,"CENTER")
+    b.active=bar(b,36,0,32,2,red)
+    b.active:Hide()
     return b
 end
 local function shell()
@@ -308,12 +310,12 @@ local function makeFind(f)
         bindTip(row)
         row.icon=tex(row,nil,3,9,33,33)
         row.nameText=label(row,48,4,238,23,16,ink)
-        row.detail=label(row,48,26,238,18,12,dim)
+        row.detail=label(row,48,26,238,18,13,dim)
         tex(row,"Next",294,16,17,17,dim)
         if i<6 then bar(row,48,50,266,1,rule) end
         ui.rows[i]=row
     end
-    ui.thumb=bar(p,342,64,2,40,dim,.6)
+    ui.thumb=bar(p,342,64,3,40,dim,.78)
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel",function(_,d)
         ui.offset=scroll(ui.offset,d,#ui.list,6)
@@ -792,6 +794,9 @@ function W.draw()
     color(ui.workTab.text,wc)
     tint(ui.reviewsTab.icon,rc)
     color(ui.reviewsTab.text,rc)
+    ui.findTab.active:SetShown(not work and not ui.reviewPage)
+    ui.workTab.active:SetShown(work and not ui.reviewPage)
+    ui.reviewsTab.active:SetShown(ui.reviewPage~=nil)
     ui.dot:SetShown(W.online)
     if W.online then tint(ui.dot,W.workSignal() and green or gold) end
     local destination

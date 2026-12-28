@@ -11,7 +11,7 @@ local function new(kind, name, parent, layer, sublayer)
     local object = setmetatable({
         kind = kind, parent = parent, layer = layer, sublayer = sublayer,
         id = #objects + 1, children = {}, points = {}, shown = true, enabled = true,
-        width = 0, height = 0, scale = 1, alpha = 1, scripts = {},
+        frameWidth = 0, frameHeight = 0, frameScale = 1, alpha = 1, scripts = {},
     }, region)
     objects[object.id] = object
     if parent then parent.children[#parent.children + 1] = object end
@@ -34,14 +34,14 @@ function region:SetAllPoints(relative)
     self:SetPoint("TOPLEFT", relative, "TOPLEFT")
     self:SetPoint("BOTTOMRIGHT", relative, "BOTTOMRIGHT")
 end
-function region:SetSize(w, h) self.width, self.height = w, h end
-function region:SetWidth(w) self.width = w end
-function region:SetHeight(h) self.height = h end
-function region:GetWidth() return self.width end
-function region:GetHeight() return self.height end
-function region:SetScale(scale) self.scale = scale end
-function region:GetScale() return self.scale end
-function region:GetEffectiveScale() return self.scale * (self.parent and self.parent:GetEffectiveScale() or 1) end
+function region:SetSize(w, h) self.frameWidth, self.frameHeight = w, h end
+function region:SetWidth(w) self.frameWidth = w end
+function region:SetHeight(h) self.frameHeight = h end
+function region:GetWidth() return self.frameWidth end
+function region:GetHeight() return self.frameHeight end
+function region:SetScale(scale) self.frameScale = scale end
+function region:GetScale() return self.frameScale end
+function region:GetEffectiveScale() return self.frameScale * (self.parent and self.parent:GetEffectiveScale() or 1) end
 function region:SetFrameLevel(level) self.level = level end
 function region:GetFrameLevel() return self.level or (self.parent and self.parent:GetFrameLevel() + 1 or 1) end
 function region:SetScript(event, callback) self.scripts[event] = callback end
@@ -100,7 +100,7 @@ local function factors(point)
 end
 
 local function rect(object, root)
-    local w, h = object.width, object.height
+    local w, h = object.frameWidth, object.frameHeight
     if object == root or not object.points[1] then return 0, 0, w, h end
     local function resolve(anchor)
         local ox, oy, rw, rh = rect(anchor[2] or root, root)
@@ -159,7 +159,7 @@ local W = {
     read = function(f, ...) if f then return f(...) end end,
     plain = function(value) return value end,
     here = function() return here end,
-    where = function(p) return p and p.zone or "" end,
+    where = function(p) return p and (p.zone .. (p.sub and " · " .. p.sub or "")) or "" end,
     combat = function() return combat end,
     tradeOccupied = function() return trading end,
     current = function() return fresh end,

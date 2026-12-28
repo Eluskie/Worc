@@ -16,12 +16,16 @@ jobs:
       - run: |
           sudo apt-get -qq update
           sudo apt-get install -y --no-install-recommends lua5.1 lua5.3 python3-pil fonts-dejavu-core
-      - name: Check Lua and exercise map controls
+      - name: Exercise the recipe list
+        run: lua5.3 tests/preview_phone.lua >phone.tsv
+      - name: Check Lua
+        if: always() and exercise map controls
         run: |
           for f in Wurk/*.lua; do luac5.1 -p "$f"; done
           lua5.1 tests/map-panel.lua
           lua5.3 tests/map-panel.lua
           lua5.3 tests/map-panel.lua --dump >layout.tsv
+          cat phone.tsv >>layout.tsv
           mkdir -p proof
           /usr/bin/python3 tests/preview_map.py
       - run: |

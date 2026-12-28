@@ -55,7 +55,7 @@ def render(rows):
     ids={row['id']:row for row in rows}
     def box(row):return [round((row[k]+12)*S) for k in ['x','y']]+[round(row[k]*S) for k in ['w','h']]
     def z(row):
-        return {'BACKGROUND':0,'BORDER':1,'ARTWORK':2,'OVERLAY':3,'HIGHLIGHT':4}.get(row['layer'],2)*20+row['sub']
+        return (0 if row['parent'] == rows[0]['id'] else 150) + {'BACKGROUND':0,'BORDER':1,'ARTWORK':2,'OVERLAY':3,'HIGHLIGHT':4}.get(row['layer'],2)*20+row['sub']
     mapped=False
     for row in sorted(rows,key=z):
         kind=row['kind'].lower()
