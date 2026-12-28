@@ -4,6 +4,7 @@ local chat, map = C_ChatInfo or {}, C_Map or {}
 local prefix = "WURK1"
 local channel, joined, lastJoin, idle = nil, false, -30, 0
 local offers, tickets, recent = {}, {}, {}
+local guildOnline, lastRosterRequest = {}, -30
 local nextQuery, lastQuery, channelID = 0, -20, 0
 local budget, refilled = 8, 0
 local nonce = math.random(10000, 80000000)
@@ -45,6 +46,44 @@ local function refresh()
     nextQuery = 0
     if W.online then W.notify = true end
 end
+local function guildmate(key)
+    return IsInGuild() and guildOnline[key] == true or false
+end
+
+function W.guildRoster(request)
+    local online = {}
+    if IsInGuild() then
+        local count = read(GetNumGuildMembers)
+        if type(count) == "number" and GetGuildRosterInfo then
+            for i = 1, count do
+                local ok,name,_,_,_,_,_,_,_,connected,_,_,_,_,mobile = pcall(GetGuildRosterInfo,i)
+                connected,mobile = plain(connected),plain(mobile)
+                local key = ok and (connected == true or connected == 1) and mobile ~= true and mobile ~= 1 and W.key(name)
+                if key then online[key] = true end
+            end
+        end
+        local now = GetTime()
+        if request and not locked() and now-lastRosterRequest >= 10 then
+            lastRosterRequest = now
+            read(C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster)
+        end
+    end
+    local previous = guildOnline
+    guildOnline = online
+    for key,row in pairs(offers) do
+        if (row.guildOnly or row.guild) and not online[key] then offers[key] = nil
+        else row.guild = online[key] == true end
+    end
+    if W.query then
+        for key in pairs(online) do
+            if key ~= W.me and not previous[key] then
+                nextQuery = math.min(nextQuery,GetTime()+0.5)
+                break
+            end
+        end
+    end
+end
+
 local function rejectChannel(why)
     net.issue,net.echo = why,nil
     -- A first attempt can race admission. An actual refusal is different.
@@ -224,12 +263,18 @@ end
 function W.results()
     local list, here = {}, W.here()
     for _,v in pairs(offers) do
-        if GetTime()-v.at < 26 and not W.blocked(v.key) then
-            v.bucket,v.dist = distance(here,v.place)
+        if W.current(v) then
+            v.guild = guildmate(v.key)
+            if v.place then v.bucket,v.dist = distance(here,v.place) end
             list[#list+1] = v
         end
     end
     table.sort(list,function(a,b)
+        if a.guild ~= b.guild then return a.guild end
+        if a.guildOnly or b.guildOnly then
+            if a.guildOnly ~= b.guildOnly then return not a.guildOnly end
+            return a.key < b.key
+        end
         if a.bucket ~= b.bucket then return a.bucket < b.bucket end
         if a.dist ~= b.dist then return a.dist < b.dist end
         if a.bucket == 2 and a.place.zone ~= b.place.zone then return a.place.zone < b.place.zone end
@@ -239,7 +284,8 @@ function W.results()
     return list
 end
 function W.current(v)
-    return W.query and not W.blocked(v.key) and offers[v.key] == v and v.sid == W.query.sid and GetTime()-v.at < 26
+    return W.query and not W.blocked(v.key) and offers[v.key] == v and v.sid == W.query.sid and
+        GetTime()-v.at < 26 and (not v.guildOnly or guildmate(v.key))
 end
 function W.find(id)
     offers = {}
@@ -248,6 +294,7 @@ function W.find(id)
         W.recent(id)
         W.query = {id=id, sid=W.token(), start=GetTime()}
         nextQuery = 0
+        W.guildRoster(true)
         W.network()
     end
     W.draw()
@@ -434,17 +481,32 @@ local function handleProbe(sender,key,t)
     end
 end
 
-local function reply(sender,key,t,direct)
-    if not W.online or not number(t[2],99999999) or not number(t[3],99999999) then return end
-    local id, now = tonumber(t[3]),GetTime()
-    if not W.knows(id) or not available(key) or (recent[key] and now-recent[key] < 0.6) then return end
+local function removeOffer(row)
+    offers[row.key] = nil
+    if guildmate(row.key) then nextQuery = math.min(nextQuery,GetTime()+0.5) end
+    W.draw()
+end
+
+local function reply(sender,key,t,via)
+    -- The guild channel authenticates the requester, including while our own
+    -- roster is still loading. Never disclose a private match to a direct probe.
+    local guild = via=="GUILD" and IsInGuild()
+    if (not W.online and not guild) or not number(t[2],99999999) then return end
+    local id, now = number(t[3],99999999),GetTime()
+    if not id or not W.knows(id) or (recent[key] and now-recent[key] < 0.6) then return end
+    if not available(key) then
+        if guild and W.whisper(sender,"GK:"..t[2]..":"..t[3]) then
+            recent[key] = now
+        end
+        return
+    end
     local last = tickets[key]
     local tag = last and last.id == id and last.sid == t[2] and last.tag or W.token()
     local msg = table.concat({"O",t[2],tag,W.db.fee,W.position()},":")
     if W.whisper(sender,msg) then
         recent[key],net.lastQuote=now,now
         tickets[key]={sid=t[2],tag=tag,id=id,fee=W.db.fee,at=now,
-            direct=direct and sender or (last and last.sid==t[2] and last.direct)}
+            direct=via=="WHISPER" and sender or (last and last.sid==t[2] and last.direct)}
     end
 end
 
@@ -479,23 +541,36 @@ function W.receive(prefixIn, text, via, sender)
     if via=="CHANNEL" or via=="GUILD" or via=="PARTY" or via=="RAID" then
         if op=="Q" and #t==3 then
             net.peerAt=GetTime()
-            reply(sender,key,t)
+            reply(sender,key,t,via)
         elseif (op=="U" or op=="H") and #t==1 then
             net.peerAt=GetTime()
             if W.visible or W.query then remember(sender,key) end
             if op=="U" and W.query then nextQuery=math.min(nextQuery,GetTime()+0.5) end
         elseif op=="X" and #t==1 then
             if contacts[key] and not contacts[key].explicit then contacts[key]=nil end
-            if offers[key] then offers[key]=nil W.draw() end
+            local row = offers[key]
+            if row and not row.guildOnly then removeOffer(row) end
         end
         return
     end
     if via~="WHISPER" then return end
     if op=="T" or op=="R" then handleProbe(sender,key,t) return end
-    if op=="F" and #t==3 then reply(sender,key,t,true) return end
+    if op=="F" and #t==3 then reply(sender,key,t,via) return end
+    if op=="GK" then
+        local q = W.query
+        if #t ~= 3 or not q or W.order or t[2] ~= q.sid or number(t[3],99999999) ~= q.id or
+            not guildmate(key) then return end
+        local now, row = GetTime(),offers[key]
+        net.peerAt = now
+        if row and row.guildOnly then row.at = now return end
+        offers[key] = {key=key, sender=sender, name=W.name(sender), at=now, sid=q.sid, id=q.id,
+            guild=true, guildOnly=true}
+        W.draw()
+        return
+    end
     if op=="Y" and #t==3 then
         local row=offers[key]
-        if row and row.sid==t[2] and row.tag==t[3] then offers[key]=nil W.draw() end
+        if row and row.sid==t[2] and row.tag==t[3] then removeOffer(row) end
         return
     end
     if op == "O" and #t == 9 and W.query and t[2] == W.query.sid and not W.order then
@@ -506,7 +581,7 @@ function W.receive(prefixIn, text, via, sender)
         local old=offers[key]
         local seen=old and old.sid==t[2] and old.tag==t[3] and old.fee==fee and old.seenIssues or nil
         offers[key] = {key=key, sender=sender, name=W.name(sender), at=GetTime(), place=p,seenIssues=seen,
-            sid=t[2],tag=t[3],fee=fee,id=W.query.id}
+            sid=t[2],tag=t[3],fee=fee,id=W.query.id,guild=guildmate(key)}
         W.draw()
     elseif op == "B" and #t == 5 and number(t[2],99999999) and number(t[3],99999999) then
         local q = tickets[key]

@@ -23,6 +23,7 @@ local function request(o)
     W.tell("B",o.id..":"..o.fee)
 end
 function W.request(offer)
+    if not offer or offer.guildOnly then return end
     if W.order or W.blocked(offer.key) or W.flagged(offer) or not W.current(offer) or W.combat() then return end
     if IsInGroup() and not W.member(offer.key) then W.message("Already grouped") return end
     local o = makeOrder(false, offer.sender, offer.key, offer)

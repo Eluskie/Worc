@@ -451,23 +451,59 @@ local function drawMaterials(p,id)
     end
     m.legend:SetShown(showCounts)
 end
+local function sameOffer(a,b)
+    return a.key==b.key and a.fee==b.fee and a.sid==b.sid and a.guildOnly==b.guildOnly
+end
 local function selectOffer(row)
     local offer=row.value
     if not offer or not W.current(offer) then return end
-    if row.down and (row.down.key~=offer.key or row.down.fee~=offer.fee) then return end
+    if row.down and not sameOffer(row.down,offer) then return end
     local p=ui.choose
-    p.key,p.fee=offer.key,offer.fee
+    p.manual,p.key,p.fee,p.guildOnly=true,offer.key,offer.fee,offer.guildOnly
     W.draw()
+end
+local function whisperCrafter(offer)
+    local target=offer.sender
+    local recipe=W.query and W.recipes[W.query.id]
+    local chat=ChatFrameUtil or {}
+    local open=chat.OpenChat or ChatFrame_OpenChat
+    local active=chat.GetActiveWindow or ChatEdit_GetActiveWindow
+    if not recipe or not open or not active or W.key(target)~=offer.key then
+        W.message("Could not open a whisper")
+        return
+    end
+    local box=W.read(active)
+    if box and box:GetText()~="" then
+        W.message("Finish your chat message first")
+        return
+    end
+    W.read(open,"")
+    box=W.read(active)
+    if not box then W.message("Could not open a whisper") return end
+    -- Forever names may contain spaces. Set the recipient separately from the text.
+    if box.SetChatType and box.SetTellTarget then
+        box:SetChatType("WHISPER")
+        box:SetTellTarget(target)
+    else
+        box:SetAttribute("chatType","WHISPER")
+        box:SetAttribute("tellTarget",target)
+    end
+    if box.UpdateHeader then box:UpdateHeader()
+    elseif ChatEdit_UpdateHeader then ChatEdit_UpdateHeader(box) end
+    local title=recipe.title:gsub("[%c|]"," ")
+    box:SetText("Hi! Could you craft "..title.." for me?")
 end
 local function request(b)
     local offer=ui.choose.selected
     if not offer or not W.current(offer) or W.combat() then W.draw() return end
-    if b.down and (b.down.key~=offer.key or b.down.fee~=offer.fee or b.down.sid~=offer.sid) then
+    if b.down and not sameOffer(b.down,offer) then
         W.message("Check the updated offer")
         return
     end
     b.down=nil
-    if W.flagged(offer) then W.showProfile(offer) else W.request(offer) end
+    if offer.guildOnly then whisperCrafter(offer)
+    elseif W.flagged(offer) then W.showProfile(offer)
+    else W.request(offer) end
 end
 local function makeChoose(f)
     local p=page(f)
@@ -490,6 +526,7 @@ local function makeChoose(f)
         b.radio=tex(b,"Radio",7,12,18,18,dim)
         b.tick=tex(b,"Selected",7,12,18,18,paper,"OVERLAY")
         b.nameText=label(b,35,2,187,21,15,ink)
+        b.guild=label(b,35,21,33,19,12,green,"Guild")
         b.detail=label(b,35,21,180,19,12,dim)
         b.feedback=label(b,216,21,92,19,12,dim,"","RIGHT")
         b.price=label(b,224,1,84,20,15,ink,"","RIGHT")
@@ -507,16 +544,22 @@ end
 local function drawChoose(q)
     local p=ui.choose
     if p.query~=q then
-        p.query,p.offset,p.key,p.fee=q,0,nil,nil
+        p.query,p.offset,p.manual,p.key,p.fee,p.guildOnly=q,0,false,nil,nil,nil
     end
     drawRecipe(p,q.id)
     drawMaterials(p,q.id)
     local offers=W.results()
     local selected
-    -- Track a choice by identity and price, even when replies reorder the rows.
-    if not p.key and offers[1] then p.key,p.fee=offers[1].key,offers[1].fee end
-    for _,offer in ipairs(offers) do
-        if offer.key==p.key and offer.fee==p.fee then selected=offer break end
+    if p.manual then
+        -- Keep a manual choice tied to its price and action even as rows reorder.
+        for _,offer in ipairs(offers) do
+            if offer.key==p.key and offer.fee==p.fee and offer.guildOnly==p.guildOnly then
+                selected=offer
+                break
+            end
+        end
+    else
+        selected=offers[1]
     end
     p.total,p.selected=#offers,selected
     p.reviews:SetShown(selected~=nil)
@@ -535,11 +578,14 @@ local function drawChoose(q)
             b.radio:SetTexture(art..(chosen and "Circle" or "Radio"))
             tint(b.radio,chosen and red or dim)
             b.nameText:SetText(offer.name)
-            b.detail:SetText(W.where(offer.place))
+            b.guild:SetShown(offer.guild==true)
+            move(b.detail,offer.guild and 73 or 35,21)
+            b.detail:SetWidth(offer.guild and 142 or 180)
+            b.detail:SetText(offer.guildOnly and "Knows this recipe" or W.where(offer.place))
             local score,issue=W.feedbackLabel(offer.key,"C")
             b.feedback:SetText(score)
             color(b.feedback,issue and red or dim)
-            b.price:SetText(feeText(offer.fee))
+            b.price:SetText(offer.guildOnly and "" or feeText(offer.fee))
             if b.price:GetStringWidth()>84 then b.price:SetText(W.price(offer.fee)) end
             b.nameText:SetWidth(math.min(191,269-b.price:GetStringWidth()))
         end
@@ -547,9 +593,14 @@ local function drawChoose(q)
     local allowed=selected~=nil and not W.combat()
     p.primary:SetEnabled(allowed)
     p.primary:SetAlpha(allowed and 1 or .54)
-    p.primary.text:SetText(W.combat() and "Paused in combat" or selected and
-        ("Request · "..selected.name.." · "..W.price(selected.fee)) or "Select a crafter")
-    if allowed and W.flagged(selected) then p.primary.text:SetText("Review concerns first") end
+    local action="Select a crafter"
+    if W.combat() then action="Paused in combat"
+    elseif selected then
+        if selected.guildOnly then action="Whisper · "..selected.name
+        elseif W.flagged(selected) then action="Review concerns first"
+        else action="Request · "..selected.name.." · "..W.price(selected.fee) end
+    end
+    p.primary.text:SetText(action)
     return selected
 end
 
@@ -584,7 +635,8 @@ local function makeWork(f)
         W.availability(not W.online)
     end)
     ui.toggle = sw
-    label(sw,0,0,230,46,19,ink,"Available")
+    label(sw,0,0,244,25,17,ink,"Available for orders")
+    ui.guildHint=label(sw,0,25,260,20,12,dim)
     sw.bg = tex(sw,"Switch",264,9,48,28,field)
     sw.knob = tex(sw,"Circle",267,12,22,22,paper,"OVERLAY")
     tex(p,"Field",24,65,312,44,field,"BACKGROUND")
@@ -618,6 +670,7 @@ local function drawWork()
         return a.name < b.name
     end)
     ui.profTitle:SetText(#entries>0 and "Professions" or "No professions")
+    ui.guildHint:SetText(IsInGuild() and "Guildmates can find you even when off" or "Accept requests from other players")
     ui.toggle:SetAlpha((W.canWork() or W.online) and 1 or .6)
     tint(ui.toggle.bg, W.online and (W.workSignal() and green or gold) or field)
     local shift=W.online and 283 or 267
@@ -807,6 +860,7 @@ function W.draw()
     elseif active==ui.choose then destination=drawChoose(W.query)
     else drawFind() end
     W.watchFeedback(o or destination)
+    if destination and destination.guildOnly then destination=nil end
     if W.drawMeetMap then W.drawMeetMap(destination) end
     W.clerkState(active,destination)
     if ui.active~=active then ui.notice:Hide() end

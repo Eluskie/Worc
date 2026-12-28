@@ -1,0 +1,33 @@
+name: Check guild discovery
+on:
+  push:
+    branches: ['preview/guild-first']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends lua5.1 lua5.3
+      - name: Check Lua, map behavior and guild discovery
+        run: |
+          for f in Wurk/*.lua; do luac5.1 -p "$f"; done
+          lua5.1 tests/map-panel.lua
+          lua5.3 tests/map-panel.lua
+          lua5.3 tests/guild.lua
+      - name: Check the recipe list
+        run: lua5.3 tests/preview_phone.lua >/dev/null
+      - name: Package the addon
+        run: |
+          git archive --format=zip -o Worc-guild-preview.zip HEAD Wurk
+          unzip -tq Worc-guild-preview.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Worc-guild-preview
+          path: Worc-guild-preview.zip
